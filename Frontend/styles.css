@@ -1,0 +1,23 @@
+body{margin:0;font-family:Inter,Arial,sans-serif;background:linear-gradient(180deg,#2c003e,#0f1724);color:#eee;}
+.topbar{padding:12px 16px;background:#1e1231;color:#f7c948;display:flex;justify-content:space-between;align-items:center;}
+.logo{font-weight:700;font-size:18px}
+.tag{font-size:12px;color:#ddd}
+main{padding:12px;margin-bottom:60px}
+.screen{display:none}
+.screen:not(.hidden){display:block}
+.center{text-align:center;margin-top:20%}
+.card{background:rgba(255,255,255,0.05);padding:16px;border-radius:12px;margin:8px}
+.btn{background:#f7c948;border:none;padding:10px 14px;border-radius:10px;font-weight:600;cursor:pointer}
+.btn.outline{background:transparent;border:1px solid #f7c948;color:#f7c948}
+.btn.small{padding:6px 10px;font-size:13px}
+.muted{color:#aaa}
+.row{display:flex;gap:12px;margin-top:10px}
+.tiles{display:flex;gap:12px;flex-wrap:wrap}
+.tile{flex:1 1 120px;background:rgba(255,255,255,0.02);padding:14px;border-radius:10px;min-width:120px;text-align:center;cursor:pointer}
+.chatWindow{background:rgba(255,255,255,0.03);padding:8px;border-radius:8px;height:220px;overflow:auto}
+.msg{padding:8px;margin:6px;border-radius:8px;max-width:75%}
+.msg.bot{background:#333;align-self:flex-start}
+.msg.user{background:#f7c948;color:#000;align-self:flex-end}
+.chatInput{display:flex;gap:8px;margin-top:6px}
+.horoCard{background:rgba(255,255,255,0.06);padding:10px;border-radius:8px;margin:8px 0}
+pre{white-space:pre-wrap;background:rgba(255,255,255,0.02);padding:10px;border-radius:8px}

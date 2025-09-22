@@ -1,0 +1,302 @@
+<!DOCTYPE html>
+<html lang="en">
+<head>
+  <meta charset="UTF-8">
+  <title>VedAsk - AI Astrology</title>
+  <style>
+    body {
+      font-family: Arial, sans-serif;
+      background: #0b0c10;
+      color: #c5c6c7;
+      text-align: center;
+      padding: 20px;
+    }
+
+    .screen.hidden { display: none; }
+
+    button {
+      margin: 5px;
+      padding: 10px 15px;
+      border: none;
+      background: #45a29e;
+      color: white;
+      border-radius: 5px;
+      cursor: pointer;
+    }
+
+    input {
+      display: block;
+      margin: 8px auto;
+      padding: 10px;
+      width: 80%;
+      border-radius: 5px;
+      border: 1px solid #45a29e;
+    }
+
+    .box, .chat-box {
+      background: #1f2833;
+      padding: 15px;
+      border-radius: 8px;
+      margin: 10px auto;
+      width: 90%;
+      max-width: 600px;
+      min-height: 100px;
+      text-align: left;
+      overflow-y: auto;
+    }
+
+    .msg.user { text-align: right; color: #66fcf1; margin: 5px 0; }
+    .msg.bot { text-align: left; color: #c5c6c7; margin: 5px 0; }
+  </style>
+</head>
+<body>
+
+  <!-- Splash Screen -->
+  <div id="splash" class="screen">
+    <h1>🌌 Welcome to VedAsk</h1>
+    <button onclick="show('register')">Register</button>
+    <button onclick="show('login')">Login</button>
+  </div>
+
+  <!-- Register Screen -->
+  <div id="register" class="screen hidden">
+    <h2>Register</h2>
+    <input id="regName" placeholder="Full Name">
+    <input id="regEmail" type="email" placeholder="Email">
+    <input id="regPass" type="password" placeholder="Password">
+    <button onclick="registerUser()">Sign Up</button>
+    <p>Already have an account? <a href="#" onclick="show('login')">Login</a></p>
+  </div>
+
+  <!-- Login Screen -->
+  <div id="login" class="screen hidden">
+    <h2>Login</h2>
+    <input id="loginEmail" type="email" placeholder="Email">
+    <input id="loginPass" type="password" placeholder="Password">
+    <button onclick="loginUser()">Login</button>
+    <p>New here? <a href="#" onclick="show('register')">Register</a></p>
+  </div>
+
+  <!-- Dashboard -->
+  <div id="dashboard" class="screen hidden">
+    <h2 id="greet">Hello, User</h2>
+    <button onclick="show('profile')">Update Profile</button>
+    <button onclick="getKundli()">My Kundli</button>
+    <button onclick="getDaily()">Daily Horoscope</button>
+    <button onclick="show('chat')">Ask VedAsk (Chat)</button>
+    <button onclick="logout()">Logout</button>
+  </div>
+
+  <!-- Profile -->
+  <div id="profile" class="screen hidden">
+    <h2>Update Profile</h2>
+    <input id="name" placeholder="Name">
+    <input id="dob" type="date" placeholder="Date of Birth">
+    <input id="tob" placeholder="Time of Birth (e.g. 14:30)">
+    <input id="place" placeholder="Place of Birth">
+    <button onclick="saveProfile()">Save</button>
+    <button onclick="show('dashboard')">Back</button>
+  </div>
+
+  <!-- Kundli -->
+  <div id="kundli" class="screen hidden">
+    <h2>🕉️ My Kundli</h2>
+    <div id="kundliContent" class="box"></div>
+    <button onclick="show('dashboard')">Back</button>
+  </div>
+
+  <!-- Horoscope -->
+  <div id="horoscope" class="screen hidden">
+    <h2>🔮 Daily Horoscope</h2>
+    <div id="horoContent" class="box"></div>
+    <button onclick="show('dashboard')">Back</button>
+  </div>
+
+  <!-- Chat -->
+  <div id="chat" class="screen hidden">
+    <h2>💬 Ask VedAsk</h2>
+    <div id="chatWindow" class="chat-box"></div>
+    <input id="chatInput" placeholder="Ask your question...">
+    <button onclick="sendChat()">Send</button>
+    <button onclick="show('dashboard')">Back</button>
+  </div>
+
+  <script>
+    // ------------------- API BASE -------------------
+    const API_BASE = "http://localhost:4000/api"; 
+
+    function show(id) {
+      document.querySelectorAll('.screen').forEach(s => s.classList.add('hidden'));
+      document.getElementById(id).classList.remove('hidden');
+      const firstInput = document.querySelector(`#${id} input`);
+      if (firstInput) firstInput.focus();
+    }
+
+    // ------------------- Auth Helpers -------------------
+    function saveAuth(user, token) {
+      localStorage.setItem("vedask_userId", user._id);
+      localStorage.setItem("vedask_token", token);
+      localStorage.setItem("vedask_name", user.name);
+    }
+
+    function getAuthHeaders() {
+      const token = localStorage.getItem("vedask_token");
+      return token ? { "Authorization": "Bearer " + token } : {};
+    }
+
+    function logout() {
+      localStorage.clear();
+      show("splash");
+    }
+
+    // ------------------- Register -------------------
+    async function registerUser() {
+      const name = document.getElementById("regName").value.trim();
+      const email = document.getElementById("regEmail").value.trim();
+      const password = document.getElementById("regPass").value.trim();
+      try {
+        const res = await fetch(API_BASE + "/auth/register", {
+          method: "POST",
+          headers: { "Content-Type": "application/json" },
+          body: JSON.stringify({ name, email, password })
+        });
+        const j = await res.json();
+        if (j.user) {
+          await loginUser(email, password, true);
+        } else {
+          alert("Register failed: " + (j.error || "Unknown error"));
+        }
+      } catch (err) {
+        console.error(err);
+        alert("Server error on register");
+      }
+    }
+
+    // ------------------- Login -------------------
+    async function loginUser(emailParam, passParam, fromRegister = false) {
+      const email = fromRegister ? emailParam : document.getElementById("loginEmail").value.trim();
+      const password = fromRegister ? passParam : document.getElementById("loginPass").value.trim();
+      try {
+        const res = await fetch(API_BASE + "/auth/login", {
+          method: "POST",
+          headers: { "Content-Type": "application/json" },
+          body: JSON.stringify({ email, password })
+        });
+        const j = await res.json();
+        if (j.token) {
+          saveAuth(j.user, j.token);
+          document.getElementById("greet").innerText = "Hello, " + j.user.name;
+          show("dashboard");
+        } else {
+          alert("Login failed: " + (j.error || "Unknown error"));
+        }
+      } catch (err) {
+        console.error(err);
+        alert("Server error on login");
+      }
+    }
+
+    // ------------------- Profile Save -------------------
+    async function saveProfile() {
+      const name = document.getElementById('name').value || 'Friend';
+      const dob = document.getElementById('dob').value || '';
+      const tob = document.getElementById('tob').value || '';
+      const place = document.getElementById('place').value || '';
+      try {
+        await fetch(API_BASE + '/user/profile', {
+          method: 'POST',
+          headers: { 'Content-Type': 'application/json', ...getAuthHeaders() },
+          body: JSON.stringify({ name, dob, tob, place })
+        });
+        localStorage.setItem("vedask_name", name);
+        document.getElementById('greet').innerText = 'Hello, ' + name;
+        show('dashboard');
+      } catch (err) {
+        console.error(err);
+        alert("Profile update failed");
+      }
+    }
+
+    // ------------------- Kundli -------------------
+    async function getKundli() {
+      show('kundli');
+      try {
+        const res = await fetch(API_BASE + '/kundli/generate', { headers: getAuthHeaders() });
+        const j = await res.json();
+        if (j.kundli) {
+          document.getElementById('kundliContent').innerHTML =
+            `<div class="kundli-text">${j.kundli.replace(/\n/g, "<br>")}</div>`;
+        } else {
+          document.getElementById('kundliContent').innerText = JSON.stringify(j, null, 2);
+        }
+      } catch (err) {
+        console.error(err);
+        document.getElementById('kundliContent').innerText = 'Failed to fetch kundli (backend offline?)';
+      }
+    }
+
+    // ------------------- Daily Horoscope -------------------
+    async function getDaily() {
+      show('horoscope');
+      try {
+        const res = await fetch(API_BASE + '/kundli/daily', { headers: getAuthHeaders() });
+        const j = await res.json();
+        if (j.horoscope) {
+          document.getElementById('horoContent').innerHTML =
+            `<div class="horoscope-text">${j.horoscope.replace(/\n/g, "<br>")}</div>`;
+        } else {
+          document.getElementById('horoContent').innerText = JSON.stringify(j, null, 2);
+        }
+      } catch (err) {
+        console.error(err);
+        document.getElementById('horoContent').innerText = 'Failed to fetch horoscope (backend offline?)';
+      }
+    }
+
+    // ------------------- Chat -------------------
+    async function sendChat() {
+      const input = document.getElementById('chatInput');
+      const v = input.value.trim();
+      if (!v) return;
+      const win = document.getElementById('chatWindow');
+      const udiv = document.createElement('div');
+      udiv.className = 'msg user';
+      udiv.innerText = v;
+      win.appendChild(udiv);
+      input.value = '';
+      win.scrollTop = win.scrollHeight;
+      try {
+        const res = await fetch(API_BASE + '/chat', {
+          method: 'POST',
+          headers: { 'Content-Type': 'application/json', ...getAuthHeaders() },
+          body: JSON.stringify({ message: v })
+        });
+        const j = await res.json();
+        const bot = document.createElement('div');
+        bot.className = 'msg bot';
+        bot.innerText = j.reply || '(no reply)';
+        win.appendChild(bot);
+        win.scrollTop = win.scrollHeight;
+      } catch (err) {
+        console.error(err);
+        const bot = document.createElement('div');
+        bot.className = 'msg bot';
+        bot.innerText = '(demo) VedAsk: Please check server.';
+        win.appendChild(bot);
+        win.scrollTop = win.scrollHeight;
+      }
+    }
+
+    // ------------------- Init -------------------
+    show('splash');
+    window.onload = () => {
+      const name = localStorage.getItem("vedask_name");
+      const token = localStorage.getItem("vedask_token");
+      if (name && token) {
+        document.getElementById("greet").innerText = "Hello, " + name;
+        show("dashboard");
+      }
+    };
+  </script>
+</body>
+</html>
